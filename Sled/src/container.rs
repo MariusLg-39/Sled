@@ -13,7 +13,6 @@ fn container_exists(name: &str) -> Result<bool, Box<dyn std::error::Error>> {
 pub fn ensure_container(distro: &Distro) -> Result<(), Box<dyn std::error::Error>> {
     let name = distro.container_name();
     if container_exists(name)? {
-        println!("Le container adequat existe déjà.");
         return Ok(());
     }
 
@@ -27,10 +26,10 @@ pub fn ensure_container(distro: &Distro) -> Result<(), Box<dyn std::error::Error
     }
 
     if matches!(distro, Distro::Debian | Distro::Ubuntu) {
-        println!("Mise à jour des dépôts Debian...");
+        println!("Mise à jour des dépôts...");
         let status = Command::new("podman").args(["exec", name, "apt-get", "update"]).status()?;
         if !status.success() {
-            return Err("Impossible de mettre à jour des dépôts".into());
+            return Err("Impossible de mettre à jour les dépôts".into());
         }
     }
 
@@ -67,4 +66,30 @@ pub fn install_package(distro: &Distro, format: &PackageType, path: &Path) -> Re
     Ok(())
 }
 
+pub fn read_deb_version(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    ensure_container(&Distro::Debian)?;
+    let name = Distro::Debian.container_name();
+    let dest = "/tmp/inspect.deb";
+    let target = format!("{}:{}", name, dest);
 
+    let status = Command::new("podman")
+        .arg("cp")
+        .arg(path)
+        .arg(&target)
+        .status()?;
+
+    if !status.success() {
+        return Err("Impossible de copier le paquet pour l'inspecter".into());
+    }
+
+    let output = Command::new("podman")
+        .args(["exec", name, "dpkg-deb", "-f", dest, "Version"])
+        .output()?;
+
+    if !output.status.success() {
+        return Err("Impossible de lire la version du paquet".into());
+    }
+
+    let version = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    Ok(version)
+}

@@ -1,4 +1,7 @@
 // La distro du conteneur dans lequel on installe un paquet.
+use std::path::Path;
+use crate::container::read_deb_version;
+use crate::format::PackageType;
 
 #[derive(Debug)]
 pub enum Distro {
@@ -29,6 +32,21 @@ impl Distro {
             Distro::Debian => "apt-get",
             Distro::Ubuntu => "apt-get",
             Distro::Fedora => "dnf",
+        }
+    }
+}
+
+pub fn choose_distro(format: &PackageType, path: &Path) -> Result<Distro, Box<dyn std::error::Error>> {
+    match format {
+        PackageType::Rpm => Ok(Distro::Fedora),
+        PackageType::Deb => {
+            let version = read_deb_version(path)?;
+            // un if … else qui renvoie Ubuntu ou Debian
+            if version.contains("ubuntu"){
+                Ok(Distro::Ubuntu)
+            } else {
+                Ok(Distro::Debian)
+            }
         }
     }
 }

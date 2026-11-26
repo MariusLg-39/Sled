@@ -4,7 +4,7 @@ mod distro;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
-use distro::Distro;
+use distro::choose_distro;
 use container::{ensure_container, install_package};
 use format::{detect_file_format, PackageType};
 
@@ -36,10 +36,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Commands::Install { path } => {
             match detect_file_format(&path)? {
                 Some(format) => {
-                    let distro = match format {
-                        PackageType::Deb => Distro::Debian,
-                        PackageType::Rpm => Distro::Fedora,
-                    };
+                    let distro = choose_distro(&format, &path)?;
+                    println!("Distro choisie : {:?}", distro);
                     ensure_container(&distro)?;
                     install_package(&distro, &format, &path)?;
                     println!("Paquet installé avec succès dans {} !", distro.container_name());
