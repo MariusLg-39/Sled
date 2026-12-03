@@ -1,6 +1,7 @@
 mod container;
 mod format;
 mod distro;
+mod export;
 
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -39,7 +40,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let distro = choose_distro(&format, &path)?;
                     println!("Distro choisie : {:?}", distro);
                     ensure_container(&distro)?;
+                    let before = export::list_desktop_files(distro.container_name())?;
                     install_package(&distro, &format, &path)?;
+                    let after = export::list_desktop_files(distro.container_name())?;
+
+                    let nouvelles = export::new_desktop_files(&before, &after);
+                    for fichier in &nouvelles {
+                        let contenu = export::read_desktop_file(distro.container_name(), fichier)?;
+                        if export::is_visible_app(&contenu) {
+                            export::export_app(distro.container_name(), fichier, &contenu)?;
+                        }
+                    }
+                    export::refresh_menus();
                     println!("Paquet installé avec succès dans {} !", distro.container_name());
                 }
                 None => println!("paquet inconnu"),
