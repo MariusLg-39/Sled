@@ -13,20 +13,16 @@ fn container_exists(name: &str) -> Result<bool, Box<dyn std::error::Error>> {
 pub fn ensure_container(distro: &Distro) -> Result<(), Box<dyn std::error::Error>> {
     let name = distro.container_name();
     if container_exists(name)? {
+        println!("Le conteneur adéquat existe déjà.");
         return Ok(());
     }
 
-    println!("Il n'y a pas encore de container compatible créé pour ce paquet. ");
-    println!("Création du container...");
+    println!("Il n'y a pas encore de conteneur compatible créé pour ce paquet.");
+    println!("Création du conteneur...");
 
-    //il faut changer la commande exécuter ici
     // Lire les informations de la session
     let home = std::env::var("HOME")?;
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR")?;
-
-    // Créer le dossier personnel dédié au conteneur
-    let sled_home = format!("{}/.local/share/sled/{}", home, name);
-    std::fs::create_dir_all(&sled_home)?;
 
     // Construire la liste des arguments
     let mut args: Vec<String> = Vec::new();
@@ -49,9 +45,12 @@ pub fn ensure_container(distro: &Distro) -> Result<(), Box<dyn std::error::Error
     args.push(format!("{}:{}", runtime_dir, runtime_dir));
     args.push("-v".to_string());
     args.push("/tmp/.X11-unix:/tmp/.X11-unix".to_string());
-    args.push("-v".to_string());
-    args.push(format!("{}:{}", sled_home, home));
 
+    // Le dossier personnel, partagé au même chemin
+    args.push("-v".to_string());
+    args.push(format!("{}:{}", home, home));
+
+    // X11 : le jeton d'autorisation, seulement s'il existe
     if let Ok(xauth) = std::env::var("XAUTHORITY") {
         args.push("-e".to_string());
         args.push("XAUTHORITY".to_string());
@@ -59,9 +58,11 @@ pub fn ensure_container(distro: &Distro) -> Result<(), Box<dyn std::error::Error
         args.push(format!("{}:{}:ro", xauth, xauth));
     }
 
+    // Les applis Electron choisissent seules entre Wayland et X11
     args.push("-e".to_string());
     args.push("ELECTRON_OZONE_PLATFORM_HINT=auto".to_string());
 
+    // L'image et la commande viennent toujours en dernier
     args.push(distro.image().to_string());
     args.push("sleep".to_string());
     args.push("infinity".to_string());
